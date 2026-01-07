@@ -1,0 +1,411 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GHOST BROWSER - Design System
+   "Chrome, but the rich kid from 2035"
+   
+   Performance rules:
+   - Only transform/opacity for animations (GPU accelerated)
+   - No backdrop-filter (expensive compositing)
+   - No animated box-shadows (triggers repaint)
+   - CSS transitions over JS animations
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Colors - True black base, electric accents */
+  --ghost-black: #000000;
+  --ghost-surface: #080808;
+  --ghost-elevated: #0f0f0f;
+  --ghost-card: #141414;
+  --ghost-border: #1c1c1c;
+  --ghost-border-subtle: #252525;
+  
+  --ghost-text: #fafafa;
+  --ghost-text-secondary: #a0a0a0;
+  --ghost-text-muted: #5a5a5a;
+  
+  --ghost-accent: #3b82f6;
+  --ghost-accent-dim: #2563eb;
+  --ghost-success: #10b981;
+  --ghost-warning: #f59e0b;
+  --ghost-error: #ef4444;
+  
+  /* Container colors */
+  --container-personal: #10b981;
+  --container-work: #3b82f6;
+  --container-shopping: #a855f7;
+  --container-banking: #f59e0b;
+  
+  /* Typography */
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+  
+  /* Timing - Premium feel comes from precise timing */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  
+  /* Durations */
+  --duration-fast: 100ms;
+  --duration-normal: 150ms;
+  --duration-slow: 250ms;
+  
+  /* Spacing */
+  --tab-height: 36px;
+  --toolbar-height: 46px;
+  --statusbar-height: 24px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--ghost-black);
+  color: var(--ghost-text);
+  font-family: var(--font-ui);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.01em;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Scrollbar - Minimal, appears on hover
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ghost-border-subtle);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ghost-text-muted);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Focus States - Minimal but accessible
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 1px solid var(--ghost-accent);
+  outline-offset: 1px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Webview
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+webview {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  background: var(--ghost-surface);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Drag Regions (Linux - titlebar dragging)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.drag-region {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Animations - GPU accelerated only (transform, opacity)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { 
+    opacity: 0; 
+    transform: translateY(8px); 
+  }
+  to { 
+    opacity: 1; 
+    transform: translateY(0); 
+  }
+}
+
+@keyframes slideDown {
+  from { 
+    opacity: 0; 
+    transform: translateY(-8px); 
+  }
+  to { 
+    opacity: 1; 
+    transform: translateY(0); 
+  }
+}
+
+@keyframes scaleIn {
+  from { 
+    opacity: 0; 
+    transform: scale(0.95); 
+  }
+  to { 
+    opacity: 1; 
+    transform: scale(1); 
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Animation utilities */
+.animate-fade-in {
+  animation: fadeIn var(--duration-normal) var(--ease-out-expo);
+}
+
+.animate-slide-up {
+  animation: slideUp var(--duration-slow) var(--ease-out-expo);
+}
+
+.animate-slide-down {
+  animation: slideDown var(--duration-slow) var(--ease-out-expo);
+}
+
+.animate-scale-in {
+  animation: scaleIn var(--duration-slow) var(--ease-out-expo);
+}
+
+.animate-spin {
+  animation: spin 0.8s linear infinite;
+}
+
+.animate-pulse {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Component Base Styles
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Button base - transform only for hover lift */
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--ghost-text-muted);
+  cursor: pointer;
+  transition: 
+    color var(--duration-fast) var(--ease-out-quart),
+    transform var(--duration-fast) var(--ease-out-quart),
+    opacity var(--duration-fast) var(--ease-out-quart);
+  will-change: transform;
+}
+
+.ghost-btn:hover {
+  color: var(--ghost-text);
+}
+
+.ghost-btn:active {
+  transform: scale(0.95);
+}
+
+/* Icon button */
+.ghost-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.ghost-icon-btn:hover {
+  background: var(--ghost-elevated);
+}
+
+/* Input base */
+.ghost-input {
+  background: var(--ghost-elevated);
+  border: 1px solid var(--ghost-border);
+  border-radius: 8px;
+  color: var(--ghost-text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  transition: border-color var(--duration-fast) var(--ease-out-quart);
+}
+
+.ghost-input:focus {
+  border-color: var(--ghost-accent);
+}
+
+.ghost-input::placeholder {
+  color: var(--ghost-text-muted);
+}
+
+/* Card */
+.ghost-card {
+  background: var(--ghost-card);
+  border: 1px solid var(--ghost-border);
+  border-radius: 12px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Tab Styles
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--tab-height);
+  padding: 0 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 
+    background var(--duration-fast) var(--ease-out-quart),
+    transform var(--duration-fast) var(--ease-out-quart);
+  will-change: transform;
+}
+
+.tab:hover {
+  background: var(--ghost-elevated);
+}
+
+.tab.active {
+  background: var(--ghost-card);
+}
+
+.tab:active {
+  transform: scale(0.98);
+}
+
+/* Container indicator - thin line at top */
+.tab-container-indicator {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 1px;
+  opacity: 0.8;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   URL Bar
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.url-bar {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  background: var(--ghost-elevated);
+  border: 1px solid var(--ghost-border);
+  border-radius: 17px;
+  transition: 
+    border-color var(--duration-fast) var(--ease-out-quart),
+    background var(--duration-fast) var(--ease-out-quart);
+}
+
+.url-bar:focus-within {
+  border-color: var(--ghost-accent);
+  background: var(--ghost-card);
+}
+
+.url-bar input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--ghost-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: -0.02em;
+}
+
+.url-bar input::placeholder {
+  color: var(--ghost-text-muted);
+  font-family: var(--font-ui);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Status Indicators
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.status-dot.connected {
+  background: var(--ghost-success);
+}
+
+.status-dot.disconnected {
+  background: var(--ghost-text-muted);
+}
+
+.status-dot.warning {
+  background: var(--ghost-warning);
+}
+
+.status-dot.error {
+  background: var(--ghost-error);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Loading Spinner
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--ghost-border);
+  border-top-color: var(--ghost-accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Tooltips
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.tooltip {
+  position: absolute;
+  padding: 4px 8px;
+  background: var(--ghost-card);
+  border: 1px solid var(--ghost-border);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--ghost-text-secondary);
+  pointer-events: none;
+  animation: fadeIn var(--duration-fast) var(--ease-out-expo);
+}

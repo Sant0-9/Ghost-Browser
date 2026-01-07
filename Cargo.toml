@@ -1,0 +1,48 @@
+[workspace]
+resolver = "2"
+members = [
+    "rust-core",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Ghost Browser Team"]
+
+[workspace.dependencies]
+# Async runtime
+tokio = { version = "1.35", features = ["full"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Networking
+reqwest = { version = "0.11", features = ["json", "rustls-tls"] }
+
+# Crypto
+ring = "0.17"
+base64 = "0.21"
+
+# Regex for pattern matching
+regex = "1.10"
+
+# Ad blocking
+adblock = "0.8"
+
+# DNS
+trust-dns-resolver = "0.23"
+
+# Node.js bindings
+napi = { version = "2.14", features = ["async", "serde-json"] }
+napi-derive = "2.14"
+
