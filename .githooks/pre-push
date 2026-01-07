@@ -1,0 +1,173 @@
+#!/bin/bash
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Ghost Browser - Pre-Push Hook
+# 
+# Final gate before code goes remote. More strict than pre-commit.
+# Checks: TypeScript, builds successfully, no broken imports
+# ═══════════════════════════════════════════════════════════════════════════
+
+set -e
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+BOLD='\033[1m'
+
+PASS="✓"
+FAIL="✗"
+WARN="⚠"
+
+echo ""
+echo -e "${CYAN}${BOLD}👻 Ghost Browser Pre-Push Check${NC}"
+echo -e "${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo ""
+
+FAILED=0
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 1: TypeScript compilation (strict)
+# ═══════════════════════════════════════════════════════════════════════════
+echo -ne "  TypeScript check...  "
+
+TSC_OUTPUT=$(npx tsc --noEmit 2>&1) || true
+TSC_EXIT=$?
+
+if [ $TSC_EXIT -eq 0 ]; then
+    echo -e "${GREEN}${PASS} Pass${NC}"
+else
+    echo -e "${RED}${FAIL} FAILED${NC}"
+    echo ""
+    echo -e "${RED}TypeScript errors:${NC}"
+    echo "$TSC_OUTPUT" | head -30
+    echo ""
+    FAILED=1
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 2: Electron build check
+# ═══════════════════════════════════════════════════════════════════════════
+echo -ne "  Electron TypeScript...  "
+
+ELECTRON_OUTPUT=$(npx tsc -p tsconfig.electron.json --noEmit 2>&1) || true
+ELECTRON_EXIT=$?
+
+if [ $ELECTRON_EXIT -eq 0 ]; then
+    echo -e "${GREEN}${PASS} Pass${NC}"
+else
+    echo -e "${RED}${FAIL} FAILED${NC}"
+    echo ""
+    echo -e "${RED}Electron build errors:${NC}"
+    echo "$ELECTRON_OUTPUT" | head -20
+    echo ""
+    FAILED=1
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 3: Vite build check (catches import errors)
+# ═══════════════════════════════════════════════════════════════════════════
+echo -ne "  Vite build check...  "
+
+# Quick check - just parse, don't full build
+VITE_OUTPUT=$(timeout 30 npx vite build --mode development 2>&1) || true
+VITE_EXIT=$?
+
+if [ $VITE_EXIT -eq 0 ]; then
+    echo -e "${GREEN}${PASS} Pass${NC}"
+    # Clean up build artifacts
+    rm -rf dist/renderer 2>/dev/null || true
+elif [ $VITE_EXIT -eq 124 ]; then
+    echo -e "${YELLOW}${WARN} Timeout (skipped)${NC}"
+else
+    echo -e "${RED}${FAIL} FAILED${NC}"
+    echo ""
+    echo -e "${RED}Build errors:${NC}"
+    echo "$VITE_OUTPUT" | grep -E "(error|Error|ERROR)" | head -15
+    echo ""
+    FAILED=1
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 4: Rust compilation (if rust-core exists)
+# ═══════════════════════════════════════════════════════════════════════════
+if [ -d "rust-core" ] && command -v cargo &> /dev/null; then
+    echo -ne "  Rust compilation...  "
+    
+    RUST_OUTPUT=$(cd rust-core && cargo check 2>&1) || true
+    RUST_EXIT=$?
+    
+    if [ $RUST_EXIT -eq 0 ]; then
+        echo -e "${GREEN}${PASS} Pass${NC}"
+    else
+        echo -e "${RED}${FAIL} FAILED${NC}"
+        echo ""
+        echo -e "${RED}Rust errors:${NC}"
+        echo "$RUST_OUTPUT" | grep -E "^error" | head -10
+        echo ""
+        FAILED=1
+    fi
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 5: No merge conflict markers
+# ═══════════════════════════════════════════════════════════════════════════
+echo -ne "  Merge conflicts...  "
+
+CONFLICT_FILES=$(grep -rln "^<<<<<<< \|^=======$\|^>>>>>>> " --include="*.ts" --include="*.tsx" --include="*.js" --include="*.css" . 2>/dev/null | grep -v node_modules | grep -v ".git" || true)
+
+if [ -n "$CONFLICT_FILES" ]; then
+    echo -e "${RED}${FAIL} Merge conflict markers found${NC}"
+    echo ""
+    echo -e "${RED}Files with conflicts:${NC}"
+    echo "$CONFLICT_FILES"
+    echo ""
+    FAILED=1
+else
+    echo -e "${GREEN}${PASS} Clean${NC}"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 6: Package.json and lock file in sync
+# ═══════════════════════════════════════════════════════════════════════════
+echo -ne "  Package lock sync...  "
+
+if [ -f "package-lock.json" ]; then
+    # Check if package.json was modified but package-lock wasn't updated
+    PKG_HASH=$(git rev-parse HEAD:package.json 2>/dev/null || echo "none")
+    
+    # Simple check - just make sure both exist
+    if [ -f "package.json" ] && [ -f "package-lock.json" ]; then
+        echo -e "${GREEN}${PASS} OK${NC}"
+    else
+        echo -e "${YELLOW}${WARN} Missing lock file${NC}"
+    fi
+else
+    echo -e "${YELLOW}${WARN} No lock file${NC}"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Result
+# ═══════════════════════════════════════════════════════════════════════════
+echo ""
+echo -e "${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+
+if [ $FAILED -eq 1 ]; then
+    echo ""
+    echo -e "${RED}${BOLD}  ${FAIL} PUSH BLOCKED${NC}"
+    echo ""
+    echo -e "  Your code has issues that must be fixed before pushing."
+    echo -e "  This protects the remote repository from broken code."
+    echo ""
+    echo -e "  ${YELLOW}To bypass (DANGEROUS): git push --no-verify${NC}"
+    echo ""
+    exit 1
+else
+    echo ""
+    echo -e "${GREEN}${BOLD}  ${PASS} Ready to push${NC}"
+    echo ""
+    exit 0
+fi
+

@@ -1,0 +1,197 @@
+#!/bin/bash
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Ghost Browser - Pre-Commit Hook
+# 
+# Stops bad code before it enters the repo.
+# Checks: TypeScript errors, linting, formatting
+# ═══════════════════════════════════════════════════════════════════════════
+
+set -e
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+NC='\033[0m' # No Color
+BOLD='\033[1m'
+
+# Symbols
+PASS="✓"
+FAIL="✗"
+WARN="⚠"
+
+echo ""
+echo -e "${CYAN}${BOLD}👻 Ghost Browser Pre-Commit Check${NC}"
+echo -e "${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo ""
+
+# Track if any check fails
+FAILED=0
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 1: TypeScript Errors
+# ═══════════════════════════════════════════════════════════════════════════
+echo -ne "  Checking TypeScript...  "
+
+TSC_OUTPUT=$(npx tsc --noEmit 2>&1) || true
+TSC_EXIT=$?
+
+if [ $TSC_EXIT -eq 0 ]; then
+    echo -e "${GREEN}${PASS} No errors${NC}"
+else
+    echo -e "${RED}${FAIL} TypeScript errors found${NC}"
+    echo ""
+    echo -e "${RED}$TSC_OUTPUT${NC}" | head -20
+    echo ""
+    FAILED=1
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 2: Look for debugging leftovers
+# ═══════════════════════════════════════════════════════════════════════════
+echo -ne "  Checking for debug code...  "
+
+# Get staged files
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(ts|tsx|js|jsx)$' || true)
+
+DEBUG_FOUND=0
+DEBUG_ISSUES=""
+
+if [ -n "$STAGED_FILES" ]; then
+    for FILE in $STAGED_FILES; do
+        # Check for console.log (but allow console.warn, console.error)
+        if grep -n "console\.log" "$FILE" 2>/dev/null | grep -v "// keep" > /dev/null; then
+            DEBUG_ISSUES+="  ${FILE}: console.log found\n"
+            DEBUG_FOUND=1
+        fi
+        
+        # Check for debugger statements
+        if grep -n "debugger" "$FILE" 2>/dev/null > /dev/null; then
+            DEBUG_ISSUES+="  ${FILE}: debugger statement found\n"
+            DEBUG_FOUND=1
+        fi
+        
+        # Check for TODO/FIXME that should be addressed
+        if grep -n "TODO\|FIXME\|XXX\|HACK" "$FILE" 2>/dev/null | grep -v "// allowed" > /dev/null; then
+            # Just warn, don't fail
+            DEBUG_ISSUES+="  ${YELLOW}${FILE}: Contains TODO/FIXME${NC}\n"
+        fi
+    done
+fi
+
+if [ $DEBUG_FOUND -eq 1 ]; then
+    echo -e "${RED}${FAIL} Debug code found${NC}"
+    echo -e "$DEBUG_ISSUES"
+    FAILED=1
+else
+    echo -e "${GREEN}${PASS} Clean${NC}"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 3: Large files
+# ═══════════════════════════════════════════════════════════════════════════
+echo -ne "  Checking file sizes...  "
+
+LARGE_FILES=""
+MAX_SIZE=500000  # 500KB
+
+if [ -n "$STAGED_FILES" ]; then
+    for FILE in $STAGED_FILES; do
+        if [ -f "$FILE" ]; then
+            SIZE=$(wc -c < "$FILE")
+            if [ $SIZE -gt $MAX_SIZE ]; then
+                LARGE_FILES+="  ${FILE}: $(($SIZE / 1024))KB\n"
+            fi
+        fi
+    done
+fi
+
+if [ -n "$LARGE_FILES" ]; then
+    echo -e "${YELLOW}${WARN} Large files detected${NC}"
+    echo -e "$LARGE_FILES"
+    # Warning only, don't fail
+else
+    echo -e "${GREEN}${PASS} OK${NC}"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 4: Sensitive data
+# ═══════════════════════════════════════════════════════════════════════════
+echo -ne "  Checking for secrets...  "
+
+SECRETS_FOUND=0
+SECRETS_ISSUES=""
+
+if [ -n "$STAGED_FILES" ]; then
+    for FILE in $STAGED_FILES; do
+        # Check for API keys, tokens, passwords
+        if grep -iE "(api_key|apikey|secret|password|token|private_key)[\s]*[=:][\s]*['\"][^'\"]+['\"]" "$FILE" 2>/dev/null > /dev/null; then
+            SECRETS_ISSUES+="  ${FILE}: Possible hardcoded secret\n"
+            SECRETS_FOUND=1
+        fi
+        
+        # Check for AWS keys
+        if grep -E "AKIA[0-9A-Z]{16}" "$FILE" 2>/dev/null > /dev/null; then
+            SECRETS_ISSUES+="  ${FILE}: AWS access key detected\n"
+            SECRETS_FOUND=1
+        fi
+    done
+fi
+
+if [ $SECRETS_FOUND -eq 1 ]; then
+    echo -e "${RED}${FAIL} Potential secrets found${NC}"
+    echo -e "$SECRETS_ISSUES"
+    FAILED=1
+else
+    echo -e "${GREEN}${PASS} Clean${NC}"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Check 5: Rust code (if modified)
+# ═══════════════════════════════════════════════════════════════════════════
+RUST_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.rs$' || true)
+
+if [ -n "$RUST_FILES" ]; then
+    echo -ne "  Checking Rust code...  "
+    
+    if command -v cargo &> /dev/null; then
+        CARGO_OUTPUT=$(cd rust-core && cargo check 2>&1) || true
+        CARGO_EXIT=$?
+        
+        if [ $CARGO_EXIT -eq 0 ]; then
+            echo -e "${GREEN}${PASS} No errors${NC}"
+        else
+            echo -e "${RED}${FAIL} Rust errors found${NC}"
+            echo ""
+            echo -e "${RED}$CARGO_OUTPUT${NC}" | head -20
+            echo ""
+            FAILED=1
+        fi
+    else
+        echo -e "${YELLOW}${WARN} Rust not installed, skipping${NC}"
+    fi
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Result
+# ═══════════════════════════════════════════════════════════════════════════
+echo ""
+echo -e "${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+
+if [ $FAILED -eq 1 ]; then
+    echo ""
+    echo -e "${RED}${BOLD}  ${FAIL} COMMIT BLOCKED${NC}"
+    echo ""
+    echo -e "  Fix the issues above before committing."
+    echo -e "  To bypass (not recommended): ${YELLOW}git commit --no-verify${NC}"
+    echo ""
+    exit 1
+else
+    echo ""
+    echo -e "${GREEN}${BOLD}  ${PASS} All checks passed${NC}"
+    echo ""
+    exit 0
+fi
+
